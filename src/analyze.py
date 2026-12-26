@@ -4,9 +4,10 @@ from pathlib import Path
 R=Path(__file__).resolve().parent.parent/'results'
 D=json.load(open(R/'detect_test.json')); P=json.load(open(R/'privacy_test.json'))
 X=json.load(open(R/'detect_test_extra.json')); assert X['gold']==D['gold']; D['runs']+=X['runs']; P.update(json.load(open(R/'privacy_test_extra.json')))   # additional baseline (extra.py)
+Y=json.load(open(R/'detect_test_ablation.json')); assert Y['gold']==D['gold']; D['runs']+=Y['runs']   # additional controls (ablation.py)
 from detect import CHECKS,STRUCT,CTX
 SETS={'all':list(CHECKS),'structural':STRUCT,'credential':CTX,'hardcoded':['HARDCODED_CRED'],'weak':['WEAK_CRED']}
-idx=sorted(D['gold']); C=['raw','raw2','netconan','csl_rule','helmveil','hv_nosem','ts_json']; T={}
+idx=sorted(D['gold']); C=['raw','raw2','netconan','csl_rule','helmveil','hv_nosem','ts_json','hv_nosem_ctl','rule']; T={}
 for r in D['runs']:
     for s,cs in SETS.items():
         a=[0,0,0]
@@ -24,7 +25,7 @@ out={'f1':{},'diff':{},'priv':{}}
 for m in('haiku','sonnet'):
     for s in SETS:
         for c in C: x=f(c,m,s,idx); out['f1'][f'{m}|{s}|{c}']=[*x,*(ci(lambda b:f(c,m,s,b)[0]))]
-        for a,b0 in(('helmveil','csl_rule'),('helmveil','netconan'),('helmveil','raw'),('csl_rule','raw'),('raw2','raw'),('helmveil','hv_nosem'),('helmveil','ts_json'),('csl_rule','ts_json'),('ts_json','raw')):
+        for a,b0 in(('helmveil','csl_rule'),('helmveil','netconan'),('helmveil','raw'),('csl_rule','raw'),('raw2','raw'),('helmveil','hv_nosem'),('helmveil','ts_json'),('csl_rule','ts_json'),('ts_json','raw'),('helmveil','hv_nosem_ctl'),('helmveil','rule'),('rule','hv_nosem_ctl')):
             out['diff'][f'{m}|{s}|{a}-{b0}']=[f(a,m,s,idx)[0]-f(b0,m,s,idx)[0],*ci(lambda b:f(a,m,s,b)[0]-f(b0,m,s,b)[0])]
 def leak(c,I,t=None):
     v=[y for i in I for k,x in P[c][i]['leak'].items() if t in(None,k) for y in x]; return sum(v)/max(1,len(v))

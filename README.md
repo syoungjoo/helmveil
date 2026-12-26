@@ -37,6 +37,8 @@ print(vault.restore(masked['values.yaml']))   # restore with the vault
 | `src/label.py` | Ground truth for sensitive information, from the consensus of two LLMs |
 | `src/privacy.py` | Evaluation of leakage, over-masking and restoration |
 | `src/detect.py` | Misconfiguration detection with Claude Haiku and Sonnet |
+| `src/ablation.py` | Additional controls: HelmVeil without the strength suffix under a matched prompt, and a local check without an LLM |
+| `src/robustness.py` | Robustness checks without LLM calls (charts with filled values, stricter leakage definition, accuracy of the suffix) |
 | `src/analyze.py`, `src/plot.py` | Confidence intervals and figure |
 | `src/llm.py` | `claude` CLI calls and response cache |
 
@@ -60,13 +62,14 @@ print(vault.restore(masked['values.yaml']))   # restore with the vault
 | Netconan | `csl_rule` | **Extended version**: Netconan's IP address anonymization plus static rules for Helm charts. Reimplemented from a rule specification; not the code of the original tool |
 | Troubleshoot | `ts_json` | Default rules of Troubleshoot 0.135.2 applied to both the YAML and its JSON conversion |
 | HelmVeil | `helmveil` | Proposed technique |
-| w/o suffix | `hv_nosem` | HelmVeil without the strength suffix |
+| w/o suffix | `hv_nosem_ctl` | HelmVeil without the strength suffix. The prompt differs from `helmveil` only in the description of the suffix |
+| Local check | `rule` | No LLM: objects are judged from the pseudonyms in the HelmVeil output |
 
-`netconan` in the code is the unmodified tool. It is not reported in the paper and differs from "Netconan" in the paper.
+`hv_nosem` is an earlier version of the ablation whose prompt also omits other parts of the pseudonym description; the paper reports `hv_nosem_ctl` instead. `netconan` in the code is the unmodified tool. It is not reported in the paper and differs from "Netconan" in the paper.
 
 ## Reproducing the experiments
 
-Place the binaries of Troubleshoot 0.135.2 (`support-bundle`), and of Helm 3.16.4 and Trivy 0.77.0 if you rebuild the dataset, at `.tools/support-bundle`, `.tools/helm` and `.tools/trivy`. `detect.py`, `extra.py detect` and `label.py` call an LLM through a logged-in `claude` CLI and consume usage.
+Place the binaries of Troubleshoot 0.135.2 (`support-bundle`), and of Helm 3.16.4 and Trivy 0.77.0 if you rebuild the dataset, at `.tools/support-bundle`, `.tools/helm` and `.tools/trivy`. `detect.py`, `extra.py detect`, `ablation.py` and `label.py` call an LLM through a logged-in `claude` CLI and consume usage.
 
 ```bash
 mkdir -p results
@@ -74,7 +77,9 @@ mkdir -p results
 .venv/bin/python src/detect.py test raw,raw2,netconan,csl_rule,helmveil,hv_nosem
 .venv/bin/python src/extra.py privacy test
 .venv/bin/python src/extra.py detect test
+.venv/bin/python src/ablation.py detect test
 .venv/bin/python src/analyze.py
+.venv/bin/python src/robustness.py
 .venv/bin/python src/plot.py
 ```
 
