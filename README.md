@@ -51,12 +51,8 @@ print(vault.restore(masked['values.yaml']))   # restore with the vault
 | `data/neutral_cmds.txt` | Common commands excluded when judging script leakage |
 
 - The charts were sampled from 15,343 charts collected from public repositories (Artifact Hub and The Stack v3). The full collection is not included.
-- HelmVeil was developed on the dev charts only. Do not tune a technique on the test charts.
-- The files are kept byte-for-byte as used in the experiments, so text inside them is not translated.
-- In 14 test charts (004, 007, 017, 038, 039, 048, 050, 053, 060, 063, 083, 087, 094, 099) the chart does not render with its default values. For these, `values.yaml` is a small override file written during collection that fills the required empty values with placeholders (`zzfill` or `{}`). Its first line is a Korean comment meaning "rendering with default values failed -> filled the empty values named in the error with temporary values: <keys>".
-- **The charts contain names, e-mail addresses, passwords and private keys written by their authors or generated during rendering, and the label files list these values.** Each chart remains under its own license. Review both points before making this repository public.
 
-## Names in the paper and in the code
+## Names in the code
 
 | Paper | Condition name in the code | Description |
 |---|---|---|
