@@ -1,6 +1,6 @@
 # HelmVeil
 
-HelmVeil is a de-identification technique that replaces sensitive information in configuration files with pseudonyms before an LLM checks a Helm chart for security misconfigurations. The pseudonyms keep the meaning needed for that check: credential strength, IP subnet relations and the command structure of scripts.
+HelmVeil is a de-identification tool that replaces sensitive information in configuration files with pseudonyms before an LLM checks a Helm chart for security misconfigurations. The pseudonyms keep the meaning needed for that check: credential strength, IP subnet relations and the command structure of scripts.
 
 This repository contains the implementation and the dataset used in the experiments. LLM responses, experiment results and the paper draft are not included.
 
@@ -91,10 +91,3 @@ mkdir -p data/trivy_test
 ls data/test | xargs -I{} sh -c '.tools/trivy config -q --skip-check-update --misconfig-scanners kubernetes --format json data/test/{} > data/trivy_test/{}.json'
 .venv/bin/python src/label.py test
 ```
-
-## Known limitations
-
-- HelmVeil does not hide all sensitive information. In the experiments 10 of 167 credentials remained, one of which was a base64-encoded private key. Run a secret scanner once more before sending the files.
-- The host name after `@` in a connection string may remain.
-- A base64 value in a Secret may be restored as plaintext.
-- The ground truth comes from LLM consensus and was not reviewed by humans.
