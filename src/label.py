@@ -1,4 +1,4 @@
-"""민감정보 정답: Opus / Sonnet 독립 라벨 -> 줄 단위 합의. 인자: dev|test"""
+"""Sensitive-information ground truth: independent Opus and Sonnet labels -> line-level consensus. Arguments: dev|test"""
 import json,sys
 from concurrent.futures import ThreadPoolExecutor
 from llm import call,js,ROOT

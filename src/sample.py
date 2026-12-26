@@ -1,5 +1,5 @@
-"""표본 선정: 렌더링 -> 적격 기준 -> 차트 이름 중복 제거 -> Secret 유무로 층화 -> dev 30 / test 100.
-적격 기준은 어떤 비식별화 기법의 탐지 결과도 사용하지 않는다."""
+"""Sampling: render -> eligibility criteria -> deduplicate by chart name -> stratify by presence of a Secret -> dev 30 / test 100.
+The eligibility criteria use no detection result of any de-identification technique."""
 import csv,random,re,subprocess,sys,json,shutil
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
@@ -28,7 +28,7 @@ def one(r):
                 sec=bool(re.search(r'^kind:\s*"?Secret"?\s*$',o.stdout,re.M)))
 with ThreadPoolExecutor(24) as ex: res=[x for x in ex.map(one,rows[:POOL]) if x]
 el=[x for x in res if x['wl'] and 2000<=x['n']<=32000]
-GT3={'victoria-metrics-k8s-stack','kafka','guacamole'}   # 학생이 이미 규칙 개발에 쓴 차트
+GT3={'victoria-metrics-k8s-stack','kafka','guacamole'}   # charts already used to develop the rules of the extended Netconan
 seen=set(); uq=[]
 for x in el:
     if x['name'] in seen|GT3: continue

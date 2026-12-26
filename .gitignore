@@ -1,10 +1,9 @@
-# 기본은 제외하고 구현 코드만 올린다 (데이터, LLM 응답, 결과, 논문 초안은 로컬에만 둔다)
+# Everything is ignored by default; only the code and the experiment dataset are published.
+# LLM responses, results and the paper draft stay local.
 /*
 !/.gitignore
 !/README.md
 !/requirements.txt
 !/src/
 !/data/
-/data/*
-!/data/neutral_cmds.txt
 __pycache__/

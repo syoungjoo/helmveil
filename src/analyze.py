@@ -1,11 +1,11 @@
-"""차트 단위 짝지은 부트스트랩으로 F1, 노출률 차이의 95% 신뢰구간 계산"""
+"""95% confidence intervals for F1 and leakage-rate differences, using a paired chart-level bootstrap"""
 import json,random
 from pathlib import Path
 R=Path(__file__).resolve().parent.parent/'results'
 D=json.load(open(R/'detect_test.json')); P=json.load(open(R/'privacy_test.json'))
-X=json.load(open(R/'detect_test_extra.json')); assert X['gold']==D['gold']; D['runs']+=X['runs']; P.update(json.load(open(R/'privacy_test_extra.json')))   # 추가 비교 기법(extra.py)
+X=json.load(open(R/'detect_test_extra.json')); assert X['gold']==D['gold']; D['runs']+=X['runs']; P.update(json.load(open(R/'privacy_test_extra.json')))   # additional baseline (extra.py)
 from detect import CHECKS,STRUCT,CTX
-SETS={'전체':list(CHECKS),'구조 13종':STRUCT,'문맥 2종':CTX,'평문 자격증명':['HARDCODED_CRED'],'약한 자격증명':['WEAK_CRED']}
+SETS={'all':list(CHECKS),'structural':STRUCT,'credential':CTX,'hardcoded':['HARDCODED_CRED'],'weak':['WEAK_CRED']}
 idx=sorted(D['gold']); C=['raw','raw2','netconan','csl_rule','helmveil','hv_nosem','ts_json']; T={}
 for r in D['runs']:
     for s,cs in SETS.items():
@@ -33,7 +33,7 @@ for c in P:
 out['priv']['diff helmveil-csl_rule']=[leak('helmveil',idx)-leak('csl_rule',idx),*ci(lambda b:leak('helmveil',b)-leak('csl_rule',b),False)]
 out['priv']['diff helmveil-ts_json']=[leak('helmveil',idx)-leak('ts_json',idx),*ci(lambda b:leak('helmveil',b)-leak('ts_json',b),False)]
 ns=lambda c,I:(lambda v:sum(v)/max(1,len(v)))([y for i in I for k,x in P[c][i]['leak'].items() if k!='script' for y in x])
-for c in P: out['priv'][f'{c}|스크립트 제외']=[ns(c,idx),*ci(lambda b:ns(c,b),False)]
+for c in P: out['priv'][f'{c}|non-script']=[ns(c,idx),*ci(lambda b:ns(c,b),False)]
 json.dump(out,open(R/'summary.json','w'),ensure_ascii=False,indent=1)
 if __name__=='__main__':
     print({c:sum(len(D['gold'][i][c]) for i in idx) for c in CHECKS})

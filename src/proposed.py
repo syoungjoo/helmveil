@@ -1,15 +1,15 @@
-"""제안 기법 HelmVeil: 보안 의미 보존형 비식별화.
- (1) 구조+문맥 탐지: 필드명 토큰의 '의미 중심어'와 참조/경로 구분, env 이름-값 쌍, 주석과 내장 설정(ConfigMap 본문) 포함
- (2) 교차 표현 전파: 한 번 찾은 비밀값/개인 식별자는 평문, base64, URL 인코딩 형태까지 모든 파일에서 같은 가명으로 치환
- (3) 의미 보존 가명: 자격증명 강도(weak/strong), IP 대역 관계와 사설/공인 구분, 특수 주소, URL 스킴, 스크립트의 보안 골격을 남김
- (4) 보안 필드 보호: RBAC, securityContext, 포트, 경로 등 판정에 쓰이는 필드는 바꾸지 않음
- (5) 대응표 복원"""
+"""HelmVeil, the proposed technique: de-identification that preserves security semantics.
+ (1) Structure and context detection: finds the head word of a field name, separates references and paths from values, and covers env name-value pairs, comments and embedded configuration (ConfigMap bodies)
+ (2) Cross-form propagation: once found, a secret or personal identifier gets the same pseudonym in every file, in its plaintext, base64 and URL-encoded forms
+ (3) Semantics-preserving pseudonyms: keep credential strength (weak/strong), IP subnet relations, private/public distinction, special addresses, URL schemes and the security-relevant skeleton of scripts
+ (4) Security field protection: fields used for the verdict, such as RBAC, securityContext, ports and paths, are not changed
+ (5) Restoration from the vault"""
 import re,base64,ipaddress,math,urllib.parse
 from collections import Counter
 from netconan.ip_anonymization import IpAnonymizer,anonymize_ip_addr
 from common import *
 from baselines import PEM_RX,EMAIL_RX,PHONE_RX,IPV4_RX,is_shell_args
-# ---------- (1) 필드명 의미 분석
+# ---------- (1) field-name semantics
 HEAD={'password','passwd','pwd','pass','passphrase','secret','token','credential','credentials','apikey','accesskey','secretkey','privatekey','dsn','htpasswd','pat','salt','pepper','jwt','psk','authkey','encryptionkey','signingkey','masterkey','cookie','psw'}
 PAIR={('api','key'),('access','key'),('secret','key'),('private','key'),('encryption','key'),('signing','key'),('master','key'),('auth','key'),('license','key'),('account','key'),('client','key'),('app','key'),('shared','key'),('session','key'),('ssh','key'),('tls','key'),('key','id'),('connection','string'),('webhook','url'),('secret','id'),('storage','key'),('key','base')}
 REFTAIL={'name','names','ref','file','files','path','dir','mount','type','enabled','enable','create','created','ttl','length','size','expiry','expiration','expires','expire','timeout','url','uri','endpoint','issuer','policy','version','namespace','annotations','labels','provider','algorithm','alg','header','prefix','suffix','field','format','mode','keys','class','store','count','interval','period','duration','rotation','username','user','lifetime','days','seconds','minutes','hours','method','required','location','volume','engine','backend','manager','server','host','port','body','query','audience','review','reviews','key'}
@@ -35,12 +35,12 @@ KV=re.compile(r'''^(?P<ind>[\s#;/*-]*)(?P<exp>export\s+|set\s+|ENV\s+)?["']?(?P<
 FLAG=re.compile(r'''--?([A-Za-z][\w-]*)(?:=|\s+)(["']?)([^\s"',\]]+)\2''')
 QS=re.compile(r'''[?&;]([\w.-]+)=([^&\s"';]+)''')
 def unq(v):
-    """따옴표/후행 주석/쉼표를 벗긴 값과 상대 위치"""
+    """Value without quotes, trailing comment and comma, with its relative position"""
     m=re.match(r'''(["'])(.*?)\1''',v)
     if m: return m.start(2),m.group(2)
     m=re.match(r'[^#\n]*?(?=\s+#|\s*,?\s*$)',v); s=m.group(0) if m else v
     return 0,s.rstrip()
-# ---------- (3) 의미 보존 가명
+# ---------- (3) semantics-preserving pseudonyms
 WEAKWORDS='password passwd pass pwd secret admin administrator root user test testing changeme change change-me replace replaceme example default guest demo dummy sample qwerty letmein welcome postgres postgresql mysql mariadb mongo mongodb redis rabbitmq rabbit minio minioadmin grafana prom-operator harbor kafka elastic elasticsearch keycloak foo bar baz foobar hello your yourpassword mypassword mysecret my token key apikey xxx xxxx none todo insert placeholder temp dev local staging prod super supersecret strong secure this please update random here in production value string some a the not very it'.split()
 WS=set(WEAKWORDS)
 def entropy(s): n=len(s); return -sum(c/n*math.log2(c/n) for c in Counter(s).values()) if n else 0
@@ -57,7 +57,7 @@ def unb64(s):
 SHKEEP=set('''if then else elif fi for while until do done case esac in function return exit break continue set export unset local eval exec source trap shift read test true false echo printf cat cp mv rm ln ls mkdir touch chmod chown chgrp sudo su useradd usermod passwd mount umount sysctl modprobe insmod nsenter chroot unshare iptables ip nc ncat curl wget ssh scp openssl kubectl helm docker ctr crictl nerdctl apt apk yum dnf install update add pip npm sh bash ash python python3 perl base64 tar gzip sleep wait kill systemctl grep sed awk find xargs tee head tail sort date env null dev proc etc var tmp root shadow run docker.sock select from where create alter drop grant all privileges on to user role superuser with password identified by database table insert into values update delete'''.split())
 IP4=IpAnonymizer(SALT)
 def skeleton(line,V):
-    """셸 골격만 남긴다: 명령어, 옵션, 연산자, 권한 숫자, 스킴은 유지하고 식별자와 문자열은 가명으로 바꾼다."""
+    """Keep only the shell skeleton: commands, options, operators, permission digits and schemes stay; identifiers and strings become pseudonyms."""
     if re.fullmatch(r'\s*#!\S+(\s+-?\w+)?\s*',line): return line
     ind=line[:len(line)-len(line.lstrip())]; s=line.strip()
     if s.startswith('#'): return ind+'# '+V.get('note',s)
@@ -95,7 +95,7 @@ def helmveil(files,semantic=True,propagate=True,context=True,script_skel=True):
             if sval(mget(d,'kind'))=='Service': svcs.add(sval(mget(mget(d,'metadata'),'name')))
     svcs.discard(None)
     def cred(v,b64=False):
-        """평문과 base64가 같은 가명을 받도록 복호값 기준으로 생성"""
+        """Derived from the decoded value so that plaintext and base64 get the same pseudonym"""
         p=unb64(v) if b64 else None; base=(p if p is not None else v).strip()
         if len(base)>=6 and base.lower() not in STOP: found[base]=1
         suf=('-weak' if weak(base) else '-strong') if semantic else ''
@@ -106,11 +106,11 @@ def helmveil(files,semantic=True,propagate=True,context=True,script_skel=True):
         if '\n' in raw:
             c=cred(raw); return E.add(a,b,re.sub(r'\S[^\n]*',lambda m:c,raw))
         m=URLCRED.search(unb64(raw) or '') if b64 else None
-        if m:                                              # 접속 문자열: 스킴과 계정 구조를 남김
+        if m:                                              # connection string: keep the scheme and account structure
             return E.add(a,b,V.put(f'{m.group(1)}{V.get("user",m.group(2))}:{cred(m.group(3))}@{V.get("host",raw)}',raw))
         return E.add(a,b,cred(raw,b64))
     def line_scan(E,a,line,shell=False):
-        """주석, 내장 설정, 스크립트의 한 줄에서 키-값/플래그/쿼리 문자열의 비밀값"""
+        """Secrets in key-value pairs, flags and query strings on one line of a comment, embedded configuration or script"""
         m=KV.match(line)
         if m and credkey(m['k']):
             o,v=unq(m['v'])
@@ -176,7 +176,7 @@ def helmveil(files,semantic=True,propagate=True,context=True,script_skel=True):
             E.add(m.start(3),m.end(3),cred(m[3]))
         for rx in VALUE_RX:
             for m in rx.finditer(t): E.add(m.start(),m.end(),cred(m[0]))
-        if context:                                          # 주석과 블록 스칼라(내장 설정)
+        if context:                                          # comments and block scalars (embedded configuration)
             pos=0; envname=''; blk=set()
             for d in docs(t) or []:
                 for _,n,_ in walk(d):
@@ -220,7 +220,7 @@ def helmveil(files,semantic=True,propagate=True,context=True,script_skel=True):
             c=re.match(r'/(\d{1,2})(?!\d)',t[m.end():]); new=anonymize_ip_addr(ip4,m[0])
             if c and int(c[1])<=32: new=str(ipaddress.ip_network(f'{new}/{c[1]}',strict=False).network_address) if ipaddress.ip_network(f'{m[0]}/{c[1]}',strict=False).network_address==ip else new
             E.add(m.start(),m.end(),V.put(new,m[0]))
-    # ---------- (2) 교차 표현 전파
+    # ---------- (2) cross-form propagation
     if propagate:
         vs={}; whole={}
         txt='\n'.join(files.values()).lower()
@@ -232,7 +232,7 @@ def helmveil(files,semantic=True,propagate=True,context=True,script_skel=True):
             if len(v)>=6: vs[base64.b64encode(v.encode()).decode()]=p
             q=urllib.parse.quote(v,safe='')
             if q!=v: vs[q]=p
-        # 관리자 이름/메일과 닮은 저장소 소유자 계정
+        # repository owner accounts that resemble a maintainer name or e-mail
         pn=[norm(x) for x in persons if len(norm(x))>3]; pt={w for x in persons for w in re.findall(r'[a-z]{4,}',x.lower())}
         for t in files.values():
             for m in re.finditer(r'(?:github|gitlab|bitbucket)\.(?:com|org)/([\w.-]+)|(?<![\w.])([\w-]+)\.github\.io',t):

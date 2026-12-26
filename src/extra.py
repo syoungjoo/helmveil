@@ -1,8 +1,9 @@
-"""추가 비교 기법: Troubleshoot 0.135.2 기본 redactor (공개 실행 파일 그대로, 사용자 규칙 없음).
-고정된 평가 코드(privacy.py, detect.py)는 바꾸지 않고 기법만 등록한다.
-  ts_yaml : YAML 파일을 그대로 입력
-  ts_json : 유리한 조건. 기본 규칙이 전제하는 JSON 표현으로도 바꿔 입력하고, 가려진 값을 YAML의 같은 위치에 반영한 뒤 ts_yaml의 결과와 합친다
-인자: privacy|detect dev|test [최대 차트 수]"""
+"""Additional baseline: default redactors of Troubleshoot 0.135.2 (unmodified public binary, no custom rules).
+Only registers the technique; the frozen evaluation code (privacy.py, detect.py) is not changed.
+  ts_yaml : the YAML files as they are
+  ts_json : favorable condition. The files are also converted to JSON, which the default rules assume; values masked there are
+            applied to the same positions in the YAML and merged with the ts_yaml result
+Arguments: privacy|detect dev|test [max charts]"""
 import json,re,subprocess,sys,tarfile,tempfile
 from pathlib import Path
 from common import *; import privacy,detect
@@ -17,7 +18,7 @@ def redact(files):
         subprocess.run([BIN,'redact',str(d/'none.yaml'),'--bundle',str(d/'b.tgz'),'-o',str(d/'o.tgz')],check=True,capture_output=True,timeout=60)
         with tarfile.open(d/'o.tgz') as z: return {f:z.extractfile(f'b/t/{f}').read().decode() for f in files}
 def tojson(node,lines,ref,pre='',post=''):
-    """스칼라 하나가 한 줄인 들여쓰기 JSON. ref[줄 번호]=YAML 스칼라 노드"""
+    """Indented JSON with one scalar per line. ref[line number] = YAML scalar node"""
     if isinstance(node,yaml.ScalarNode):
         plain=node.tag.endswith((':bool',':null',':int',':float')); ref[len(lines)]=node
         lines.append(pre+(node.value if plain and node.value else json.dumps(node.value,ensure_ascii=False))+post)
@@ -30,7 +31,7 @@ def tojson(node,lines,ref,pre='',post=''):
         for i,v in enumerate(node.value): tojson(v,lines,ref,'',',' if i<len(node.value)-1 else '')
         lines.append(']'+post)
 def keep(raw,v):
-    """가려진 구간이 여러 줄에 걸쳐도 줄 수를 보존하도록 원문 줄마다 가림 표시를 다시 배치"""
+    """Re-place the mask on each original line so that the line count is preserved even when a masked span covers several lines"""
     t='\n'.join(l.lstrip() for l in raw.split('\n')); seg=[x for x in v.split(MASK)]; seg=['\n'.join(l.lstrip() for l in x.split('\n')) if k==0 else x.split('\n')[0]+''.join('\n'+l.lstrip() for l in x.split('\n')[1:]) for k,x in enumerate(seg)]
     out=seg[0]; assert t.startswith(seg[0]); p=len(seg[0]); seg[-1]=seg[-1].rstrip('\n \t')
     for k,x in enumerate(seg[1:],1):
@@ -53,7 +54,7 @@ def ts_json(files):
             try: v=json.loads(v)
             except Exception: v=MASK
             if '\n' not in raw:
-                # 값이 *로 시작하면 YAML 별칭으로 읽히므로 따옴표로 감싼다
+                # A value starting with * would be parsed as a YAML alias, so quote it
                 E[f].add(x,y,v if n.style in('"',"'",'|','>') or not v.startswith('*') else f'"{v}"')
             else: E[f].add(x,y,'\n'.join((r[:len(r)-len(r.lstrip())]+q) if r.strip() else r for r,q in zip(raw.split('\n'),keep(raw,v))))
     return redact({f:e.out() for f,e in E.items()}),Vault()

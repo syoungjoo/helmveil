@@ -1,10 +1,10 @@
-"""오설정 탐지 실험. 인자: split 조건,조건.. [최대 차트 수]"""
+"""Misconfiguration detection experiment. Arguments: split condition,condition.. [max charts]"""
 import sys,json,re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from common import *; import baselines,proposed; from llm import call,js,ROOT
 FILES=('Chart.yaml','values.yaml','manifests.yaml'); MODELS={'haiku':'claude-haiku-5-5','sonnet':'claude-sonnet-5-6'}
-CHECKS={ # id: (Trivy 규칙, 설명)
+CHECKS={ # id: (Trivy rule, description)
 'PRIV_ESC':(['KSV-0001'],'a workload has a container that does not set securityContext.allowPrivilegeEscalation: false'),
 'RUN_AS_ROOT':(['KSV-0012'],'a workload has a container for which neither the container nor the pod securityContext sets runAsNonRoot: true'),
 'WRITABLE_ROOTFS':(['KSV-0014'],'a workload has a container that does not set securityContext.readOnlyRootFilesystem: true'),

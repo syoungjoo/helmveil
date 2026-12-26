@@ -1,4 +1,4 @@
-"""노출률/과잉 치환/형식/복원 평가. 인자: dev|test"""
+"""Evaluation of leakage, over-masking, YAML validity and restoration. Arguments: dev|test"""
 import sys,json,re,base64,subprocess
 from common import *; import baselines,proposed
 from pathlib import Path
@@ -6,7 +6,7 @@ R=Path(__file__).resolve().parent.parent; FILES=('Chart.yaml','values.yaml','man
 METHODS={'netconan':baselines.netconan,'csl_rule':baselines.csl_rule,'helmveil':proposed.helmveil}
 NEUTRAL=set(open(R/'data/neutral_cmds.txt').read().split())
 def leaked(c,orig,new):
-    """라벨된 값이 같은 줄에 (평문 또는 base64로) 남아 있으면 노출. 스크립트 줄은 중립 명령어를 뺀 단어의 절반 초과가 남으면 노출."""
+    """A labeled value leaks if it remains on the same line in plaintext or base64. A script line leaks if more than half of its words, excluding neutral commands, remain."""
     if c['type']=='script':
         w=[x for x in re.findall(r'[A-Za-z_]\w{3,}',c['value']) if x.lower() not in NEUTRAL]
         if not w: return None

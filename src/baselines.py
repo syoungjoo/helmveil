@@ -1,4 +1,5 @@
-"""B1: Netconan 0.15.0 (공개 원본, -a -p).  B2: CSL-Rule = Netconan IP + 정적 규칙 (미팅자료 11/24 부록 + 11/26 개선1을 재현)."""
+"""B1 (netconan): unmodified public Netconan 0.15.0, options -a -p.
+B2 (csl_rule): Netconan extended to Helm charts = Netconan IP anonymization + static rules, reimplemented from a rule specification."""
 import io,re,ipaddress
 from netconan.anonymize_files import FileAnonymizer
 from netconan.ip_anonymization import IpAnonymizer,anonymize_ip_addr
@@ -14,7 +15,7 @@ def netconan(files):
             if len(p)==2: v.put(p[1],p[0])
     for o,p in fa.pwd_lookup.items(): v.put(str(p),str(o))
     return out,v
-# --- 11/24 부록의 상수를 그대로 사용
+# --- constants taken verbatim from the rule specification
 CRED_WORDS=('password','passwd','pwd','secret','token','key'); SECRET_FIELDS=('data','stringData')
 URL_CRED_RX=re.compile(r'[A-Za-z][A-Za-z0-9+.-]*://[^\s:/@]*:([^\s/@]+)@')
 GITHUB_RX=re.compile(r'gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,}')
@@ -28,7 +29,7 @@ PRIVATE_NETS=[ipaddress.ip_network(n) for n in('10.0.0.0/8','172.16.0.0/12','192
 IPV4_RX=re.compile(r'(?<![0-9.])[0-9]{1,3}(?:\.[0-9]{1,3}){3}(?![0-9]|\.[0-9])')
 SVC_RX=re.compile(r'(?<![A-Za-z0-9.-])([a-z0-9-]+)\.([a-z0-9-]+)\.svc\.cluster\.local(?![A-Za-z0-9-])')
 def is_shell_args(node,path,parents):
-    """command/args 안에서 sh -c 뒤에 오는 스크립트인지"""
+    """Whether the node is a script that follows sh -c inside command/args"""
     keys=[p for p in path if isinstance(p,str)]
     if not keys or keys[-1] not in('command','args') or not isinstance(path[-1],int): return False
     cont=parents[-2] if len(parents)>1 else None; seq=[]
@@ -61,7 +62,7 @@ def csl_rule(files):
                 if low=='value' and par: word=(sval(mget(par[-1],'name')) or '').lower()      # env name/value
                 if any(w in word for w in CRED_WORDS) and '\n' not in t[a:b]:
                     ref=REF.search(word) or 'existing' in word or any(re.search('Ref$|^secretName$|Mounts?$',p) for p in sk) or '/' in val[:1] or re.fullmatch(r'[\w.-]+\.(ya?ml|json|pem|crt|key|conf|txt)',val)
-                    # 개선1(필드 구조 확인): 셀렉터/항목 키, 토폴로지 키, 키워드 목록처럼 비밀값이 아닌 구조는 제외
+                    # Field-structure check: skip non-secret structures such as selector/item keys, topology keys and keyword lists
                     ref=ref or low in('topologykey','keywords') or 'keywords' in sk or (low=='key' and any(p in sk for p in('matchExpressions','items','tolerations','matchLabelExpressions')))
                     ref=ref or any(p in('annotations','labels','matchLabels') for p in sk)
                     if not ref: E.add(a,b,v.get('cred',val)); continue

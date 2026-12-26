@@ -1,10 +1,10 @@
-"""공통: 위치 기반 편집, YAML 노드 순회, 가명 대응표. 모든 기법은 줄 수를 보존한다."""
+"""Shared code: position-based edits, YAML node traversal and the pseudonym vault. Every technique preserves the number of lines."""
 import hashlib,hmac,io,logging
 import yaml
 logging.getLogger().setLevel(logging.ERROR)
 SALT='experiment-salt-2026'
 class Vault:
-    """가명 <-> 원본 대응표(회사 내부 보관)."""
+    """Pseudonym <-> original mapping (kept inside the organization)."""
     def __init__(s,salt=SALT): s.salt=salt.encode(); s.p2o={}; s.o2p={}
     def h(s,v,n=6): return hmac.new(s.salt,v.encode(),hashlib.sha256).hexdigest()[:n]
     def get(s,prefix,orig,key=None,suffix=''):
@@ -32,7 +32,7 @@ def docs(text):
     try: return [n for n in yaml.compose_all(text,Loader=yaml.SafeLoader) if n is not None]
     except Exception: return None
 def walk(node,path=(),parents=()):
-    """(path, scalar node, parents) 를 산출"""
+    """Yield (path, scalar node, parents)"""
     if isinstance(node,yaml.ScalarNode): yield path,node,parents
     elif isinstance(node,yaml.MappingNode):
         for k,v in node.value: yield from walk(v,path+(str(k.value),),parents+(node,))
@@ -44,7 +44,7 @@ def mget(node,key):
             if k.value==key: return v
 def sval(node): return node.value if isinstance(node,yaml.ScalarNode) else None
 def span(text,node):
-    """스칼라 값 자체의 위치(따옴표 제외). 블록 스칼라는 본문 줄들의 위치."""
+    """Span of the scalar value itself, without quotes. For a block scalar, the span of its body lines."""
     a,b=node.start_mark.index,node.end_mark.index
     if node.style in('|','>'):
         a=text.index('\n',a)+1 if '\n' in text[a:b] else b

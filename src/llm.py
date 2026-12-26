@@ -1,4 +1,4 @@
-"""claude CLI 헤드리스 호출 (캐시, 재시도, 토큰 집계)."""
+"""Headless claude CLI calls (cache, retries, token accounting)."""
 import hashlib,json,subprocess,tempfile,re,time
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent.parent; CACHE=ROOT/'results/llm_cache'; CACHE.mkdir(parents=True,exist_ok=True)

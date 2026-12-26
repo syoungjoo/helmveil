@@ -1,68 +1,80 @@
 # HelmVeil
 
-LLM으로 Helm chart의 보안 오설정을 탐지하기 전에, 설정파일의 민감정보를 가명으로 바꾸는 비식별화 기법입니다. 오설정 판단에 필요한 의미(자격증명의 강도, IP 대역 관계, 스크립트의 명령 구조)는 가명에 남깁니다.
+HelmVeil is a de-identification technique that replaces sensitive information in configuration files with pseudonyms before an LLM checks a Helm chart for security misconfigurations. The pseudonyms keep the meaning needed for that check: credential strength, IP subnet relations and the command structure of scripts.
 
-이 저장소에는 구현 코드만 있습니다. 데이터셋, 정답, LLM 응답, 실험 결과, 논문 초안은 포함하지 않습니다.
+This repository contains the implementation and the dataset used in the experiments. LLM responses, experiment results and the paper draft are not included.
 
-## 사용법
+## Usage
 
-Python 3.12에서 확인했습니다.
+Tested with Python 3.12.
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
 
-`src/`에서 실행합니다. 입력은 `{파일 이름: 내용}`이며, 파일 이름은 `Chart.yaml`, `values.yaml`, `manifests.yaml`(렌더링 결과)을 씁니다.
+Run the following from `src/`. The input is `{file name: content}`, with the file names `Chart.yaml`, `values.yaml` and `manifests.yaml` (the rendered output).
 
 ```python
 from proposed import helmveil
 
 files = {'values.yaml': 'db:\n  password: changeme\n  host: 10.1.2.3\n'}
 masked, vault = helmveil(files)
-print(masked['values.yaml'])                  # LLM에 보낼 내용
-print(vault.restore(masked['values.yaml']))   # 대응표로 복원
+print(masked['values.yaml'])                  # content to send to the LLM
+print(vault.restore(masked['values.yaml']))   # restore with the vault
 ```
 
-- `vault`는 원래 값을 담고 있으므로 외부로 보내지 마세요.
-- `src/common.py`의 `SALT`는 실험 재현용 고정값입니다. 실제로 쓸 때는 비공개 값으로 바꾸세요.
+- `vault` holds the original values, so never send it outside your organization.
+- `SALT` in `src/common.py` is a fixed value for reproducing the experiments. Replace it with a private value in real use.
 
-## 파일
+## Files
 
-| 파일 | 내용 |
+| File | Description |
 |---|---|
-| `src/proposed.py` | 제안 기법 HelmVeil |
-| `src/baselines.py` | 비교 기법: Netconan 0.15.0 원본(`netconan`), Netconan을 Helm chart용으로 확장한 버전(`csl_rule`) |
-| `src/extra.py` | 추가 비교 기법: Troubleshoot 0.135.2의 기본 규칙(공개 실행 파일 사용) |
-| `src/common.py` | 위치 기반 치환, YAML 순회, 가명 대응표 |
-| `src/sample.py` | 표본 선정(dev 30개, test 100개) |
-| `src/label.py` | LLM 두 개의 합의로 민감정보 정답 생성 |
-| `src/privacy.py` | 노출률, 과잉 치환, 복원율 평가 |
-| `src/detect.py` | Claude Haiku/Sonnet 오설정 탐지 실험 |
-| `src/analyze.py`, `src/plot.py` | 신뢰구간 계산, 그림 |
-| `src/llm.py` | `claude` CLI 호출과 응답 캐시 |
-| `data/neutral_cmds.txt` | 스크립트 노출 판정에서 제외하는 일반 명령어 목록 |
+| `src/proposed.py` | HelmVeil, the proposed technique |
+| `src/baselines.py` | Baselines: unmodified Netconan 0.15.0 (`netconan`) and Netconan extended to Helm charts (`csl_rule`) |
+| `src/extra.py` | Additional baseline: default redactors of Troubleshoot 0.135.2 (uses the public binary) |
+| `src/common.py` | Position-based edits, YAML traversal, pseudonym vault |
+| `src/sample.py` | Sampling of the charts (30 dev, 100 test) |
+| `src/label.py` | Ground truth for sensitive information, from the consensus of two LLMs |
+| `src/privacy.py` | Evaluation of leakage, over-masking and restoration |
+| `src/detect.py` | Misconfiguration detection with Claude Haiku and Sonnet |
+| `src/analyze.py`, `src/plot.py` | Confidence intervals and figure |
+| `src/llm.py` | `claude` CLI calls and response cache |
 
-## 논문의 이름과 코드의 이름
+## Dataset
 
-| 논문 | 코드의 조건 이름 | 내용 |
+| Path | Description |
+|---|---|
+| `data/test/`, `data/dev/` | 100 evaluation charts and 30 development charts. Each folder has `Chart.yaml`, `values.yaml` and `manifests.yaml` (rendered with Helm 3.16.4) |
+| `data/test.json`, `data/dev.json` | Index: chart source, name, length, and whether it contains a Secret |
+| `data/test_labels.json`, `data/dev_labels.json` | Sensitive-information ground truth: line, type and value of each item. `consensus` holds the items both models marked; `union` holds the lines at least one of them marked |
+| `data/trivy_test/`, `data/trivy_dev/` | Trivy 0.77.0 results on the original charts, used as ground truth for structural misconfigurations |
+| `data/neutral_cmds.txt` | Common commands excluded when judging script leakage |
+
+- The charts were sampled from 15,343 charts collected from public repositories (Artifact Hub and The Stack v3). The full collection is not included.
+- HelmVeil was developed on the dev charts only. Do not tune a technique on the test charts.
+- The files are kept byte-for-byte as used in the experiments, so text inside them is not translated.
+- In 14 test charts (004, 007, 017, 038, 039, 048, 050, 053, 060, 063, 083, 087, 094, 099) the chart does not render with its default values. For these, `values.yaml` is a small override file written during collection that fills the required empty values with placeholders (`zzfill` or `{}`). Its first line is a Korean comment meaning "rendering with default values failed -> filled the empty values named in the error with temporary values: <keys>".
+- **The charts contain names, e-mail addresses, passwords and private keys written by their authors or generated during rendering, and the label files list these values.** Each chart remains under its own license. Review both points before making this repository public.
+
+## Names in the paper and in the code
+
+| Paper | Condition name in the code | Description |
 |---|---|---|
-| Original | `raw` (반복 입력은 `raw2`) | 비식별화하지 않은 원본 |
-| Netconan | `csl_rule` | Netconan의 IP 주소 가명화에 Helm chart용 정적 규칙을 더한 **확장 버전**. 규칙 명세를 보고 재구현했으며 원래 도구의 코드가 아님 |
-| Troubleshoot | `ts_json` | Troubleshoot 0.135.2의 기본 규칙을 YAML과 변환한 JSON에 모두 적용 |
-| HelmVeil | `helmveil` | 제안 기법 |
-| w/o suffix | `hv_nosem` | 강도 접미사를 뺀 HelmVeil |
+| Original | `raw` (`raw2` for the repeated run) | Original files without de-identification |
+| Netconan | `csl_rule` | **Extended version**: Netconan's IP address anonymization plus static rules for Helm charts. Reimplemented from a rule specification; not the code of the original tool |
+| Troubleshoot | `ts_json` | Default rules of Troubleshoot 0.135.2 applied to both the YAML and its JSON conversion |
+| HelmVeil | `helmveil` | Proposed technique |
+| w/o suffix | `hv_nosem` | HelmVeil without the strength suffix |
 
-코드의 `netconan`은 확장하지 않은 원본이며 논문의 표에는 넣지 않았습니다. 논문의 Netconan과 다르니 주의하세요.
+`netconan` in the code is the unmodified tool. It is not reported in the paper and differs from "Netconan" in the paper.
 
-## 실험 재현
+## Reproducing the experiments
 
-데이터셋(`charts.tsv`가 있는 폴더)과 로그인된 `claude` CLI가 필요합니다. Helm 3.16.4와 Trivy 0.77.0, Troubleshoot 0.135.2(`support-bundle`) 실행 파일은 `.tools/helm`, `.tools/trivy`, `.tools/support-bundle`에 둡니다. `label.py`, `detect.py`, `extra.py detect`는 LLM을 호출하므로 사용량이 발생합니다.
+Place the binaries of Troubleshoot 0.135.2 (`support-bundle`), and of Helm 3.16.4 and Trivy 0.77.0 if you rebuild the dataset, at `.tools/support-bundle`, `.tools/helm` and `.tools/trivy`. `detect.py`, `extra.py detect` and `label.py` call an LLM through a logged-in `claude` CLI and consume usage.
 
 ```bash
-mkdir -p results data/trivy_test
-.venv/bin/python src/sample.py <데이터셋 폴더>
-ls data/test | xargs -I{} sh -c '.tools/trivy config -q --skip-check-update --misconfig-scanners kubernetes --format json data/test/{} > data/trivy_test/{}.json'
-.venv/bin/python src/label.py test
+mkdir -p results
 .venv/bin/python src/privacy.py test
 .venv/bin/python src/detect.py test raw,raw2,netconan,csl_rule,helmveil,hv_nosem
 .venv/bin/python src/extra.py privacy test
@@ -71,9 +83,18 @@ ls data/test | xargs -I{} sh -c '.tools/trivy config -q --skip-check-update --mi
 .venv/bin/python src/plot.py
 ```
 
-## 알려진 한계
+The dataset is already in `data/`, so the steps below are not needed. They rebuild it from the full collection (a folder with `charts.tsv`) and **overwrite `data/`**.
 
-- 민감정보를 완전히 가리지 못합니다. 실험에서 자격증명 167건 중 10건이 남았고, 그중 1건은 base64로 인코딩된 개인키였습니다. 전송 전에 비밀값 탐지 도구로 한 번 더 검사하세요.
-- 접속 문자열에서 `@` 뒤의 호스트 이름이 남는 경우가 있습니다.
-- Secret의 base64 값은 평문으로 복원될 수 있습니다.
-- 정답은 LLM의 합의로 만들었으며 사람이 검수하지 않았습니다.
+```bash
+.venv/bin/python src/sample.py <collection folder>
+mkdir -p data/trivy_test
+ls data/test | xargs -I{} sh -c '.tools/trivy config -q --skip-check-update --misconfig-scanners kubernetes --format json data/test/{} > data/trivy_test/{}.json'
+.venv/bin/python src/label.py test
+```
+
+## Known limitations
+
+- HelmVeil does not hide all sensitive information. In the experiments 10 of 167 credentials remained, one of which was a base64-encoded private key. Run a secret scanner once more before sending the files.
+- The host name after `@` in a connection string may remain.
+- A base64 value in a Secret may be restored as plaintext.
+- The ground truth comes from LLM consensus and was not reviewed by humans.
