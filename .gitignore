@@ -1,9 +1,11 @@
-# Everything is ignored by default; only the code and the experiment dataset are published.
-# LLM responses, results and the paper draft stay local.
+# Everything is ignored by default; only the code is published.
+# The dataset, LLM responses, results and the paper draft stay local.
 /*
 !/.gitignore
 !/README.md
 !/requirements.txt
 !/src/
 !/data/
+/data/*
+!/data/neutral_cmds.txt
 __pycache__/

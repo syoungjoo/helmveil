@@ -2,7 +2,7 @@
 
 HelmVeil is a de-identification tool that replaces sensitive information in configuration files with pseudonyms before an LLM checks a Helm chart for security misconfigurations. The pseudonyms keep the meaning needed for that check: credential strength, IP subnet relations and the command structure of scripts.
 
-This repository contains the implementation and the dataset used in the experiments. 
+This repository contains the implementation used in the experiments. The dataset is not included; its sources are listed under [Dataset](#dataset). 
 ## Usage
 
 Tested with Python 3.12.
@@ -41,18 +41,14 @@ print(vault.restore(masked['values.yaml']))   # restore with the vault
 | `src/robustness.py` | Robustness checks without LLM calls (charts with filled values, stricter leakage definition, accuracy of the suffix) |
 | `src/analyze.py`, `src/plot.py` | Confidence intervals and figure |
 | `src/llm.py` | `claude` CLI calls and response cache |
+| `data/neutral_cmds.txt` | List of common shell commands excluded when judging script leakage |
 
 ## Dataset
 
-| Path | Description |
-|---|---|
-| `data/test/`, `data/dev/` | 100 evaluation charts and 30 development charts. Each folder has `Chart.yaml`, `values.yaml` and `manifests.yaml` (rendered with Helm 3.16.4) |
-| `data/test.json`, `data/dev.json` | Index: chart source, name, length, and whether it contains a Secret |
-| `data/test_labels.json`, `data/dev_labels.json` | Sensitive-information ground truth: line, type and value of each item. `consensus` holds the items both models marked; `union` holds the lines at least one of them marked |
-| `data/trivy_test/`, `data/trivy_dev/` | Trivy 0.77.0 results on the original charts, used as ground truth for structural misconfigurations |
-| `data/neutral_cmds.txt` | Common commands excluded when judging script leakage |
+The dataset is not included in this repository. The experiments used 100 evaluation charts and 30 development charts sampled from 15,343 Helm charts collected from these public sources:
 
-- The charts were sampled from 15,343 charts collected from public repositories (Artifact Hub and The Stack v3). The full collection is not included.
+- [Artifact Hub](https://artifacthub.io)
+- [The Stack v3](https://huggingface.co/datasets/HuggingFaceCode/stack-v3-train)
 
 ## Names in the code
 
@@ -69,7 +65,18 @@ print(vault.restore(masked['values.yaml']))   # restore with the vault
 
 ## Reproducing the experiments
 
-Place the binaries of Troubleshoot 0.135.2 (`support-bundle`), and of Helm 3.16.4 and Trivy 0.77.0 if you rebuild the dataset, at `.tools/support-bundle`, `.tools/helm` and `.tools/trivy`. `detect.py`, `extra.py detect`, `ablation.py` and `label.py` call an LLM through a logged-in `claude` CLI and consume usage.
+Place the binaries of Troubleshoot 0.135.2 (`support-bundle`), Helm 3.16.4 and Trivy 0.77.0 at `.tools/support-bundle`, `.tools/helm` and `.tools/trivy`. `detect.py`, `extra.py detect`, `ablation.py` and `label.py` call an LLM through a logged-in `claude` CLI and consume usage.
+
+First build the dataset in `data/` from a folder of collected charts with an index file `charts.tsv`:
+
+```bash
+.venv/bin/python src/sample.py <collection folder>
+mkdir -p data/trivy_test
+ls data/test | xargs -I{} sh -c '.tools/trivy config -q --skip-check-update --misconfig-scanners kubernetes --format json data/test/{} > data/trivy_test/{}.json'
+.venv/bin/python src/label.py test
+```
+
+Then run the evaluation:
 
 ```bash
 mkdir -p results
@@ -81,13 +88,4 @@ mkdir -p results
 .venv/bin/python src/analyze.py
 .venv/bin/python src/robustness.py
 .venv/bin/python src/plot.py
-```
-
-The dataset is already in `data/`, so the steps below are not needed. They rebuild it from the full collection (a folder with `charts.tsv`) and **overwrite `data/`**.
-
-```bash
-.venv/bin/python src/sample.py <collection folder>
-mkdir -p data/trivy_test
-ls data/test | xargs -I{} sh -c '.tools/trivy config -q --skip-check-update --misconfig-scanners kubernetes --format json data/test/{} > data/trivy_test/{}.json'
-.venv/bin/python src/label.py test
 ```
