@@ -31,7 +31,7 @@ print(vault.restore(masked['values.yaml']))   # 대응표로 복원
 | 파일 | 내용 |
 |---|---|
 | `src/proposed.py` | 제안 기법 HelmVeil |
-| `src/baselines.py` | 비교 기법: Netconan 0.15.0, 규칙 기반 기법(미팅 자료를 보고 재구현한 것으로 원래 도구의 코드가 아님) |
+| `src/baselines.py` | 비교 기법: Netconan 0.15.0 원본(`netconan`), Netconan을 Helm chart용으로 확장한 버전(`csl_rule`) |
 | `src/extra.py` | 추가 비교 기법: Troubleshoot 0.135.2의 기본 규칙(공개 실행 파일 사용) |
 | `src/common.py` | 위치 기반 치환, YAML 순회, 가명 대응표 |
 | `src/sample.py` | 표본 선정(dev 30개, test 100개) |
@@ -41,6 +41,18 @@ print(vault.restore(masked['values.yaml']))   # 대응표로 복원
 | `src/analyze.py`, `src/plot.py` | 신뢰구간 계산, 그림 |
 | `src/llm.py` | `claude` CLI 호출과 응답 캐시 |
 | `data/neutral_cmds.txt` | 스크립트 노출 판정에서 제외하는 일반 명령어 목록 |
+
+## 논문의 이름과 코드의 이름
+
+| 논문 | 코드의 조건 이름 | 내용 |
+|---|---|---|
+| Original | `raw` (반복 입력은 `raw2`) | 비식별화하지 않은 원본 |
+| Netconan | `csl_rule` | Netconan의 IP 주소 가명화에 Helm chart용 정적 규칙을 더한 **확장 버전**. 규칙 명세를 보고 재구현했으며 원래 도구의 코드가 아님 |
+| Troubleshoot | `ts_json` | Troubleshoot 0.135.2의 기본 규칙을 YAML과 변환한 JSON에 모두 적용 |
+| HelmVeil | `helmveil` | 제안 기법 |
+| w/o suffix | `hv_nosem` | 강도 접미사를 뺀 HelmVeil |
+
+코드의 `netconan`은 확장하지 않은 원본이며 논문의 표에는 넣지 않았습니다. 논문의 Netconan과 다르니 주의하세요.
 
 ## 실험 재현
 
