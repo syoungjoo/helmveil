@@ -2,8 +2,7 @@
 
 HelmVeil is a de-identification tool that replaces sensitive information in configuration files with pseudonyms before an LLM checks a Helm chart for security misconfigurations. The pseudonyms keep the meaning needed for that check: credential strength, IP subnet relations and the command structure of scripts.
 
-This repository contains the implementation and the dataset used in the experiments. LLM responses, experiment results and the paper draft are not included.
-
+This repository contains the implementation and the dataset used in the experiments. 
 ## Usage
 
 Tested with Python 3.12.
