@@ -3,9 +3,10 @@ import json,random
 from pathlib import Path
 R=Path(__file__).resolve().parent.parent/'results'
 D=json.load(open(R/'detect_test.json')); P=json.load(open(R/'privacy_test.json'))
+X=json.load(open(R/'detect_test_extra.json')); assert X['gold']==D['gold']; D['runs']+=X['runs']; P.update(json.load(open(R/'privacy_test_extra.json')))   # 추가 비교 기법(extra.py)
 from detect import CHECKS,STRUCT,CTX
 SETS={'전체':list(CHECKS),'구조 13종':STRUCT,'문맥 2종':CTX,'평문 자격증명':['HARDCODED_CRED'],'약한 자격증명':['WEAK_CRED']}
-idx=sorted(D['gold']); C=['raw','raw2','netconan','csl_rule','helmveil','hv_nosem']; T={}
+idx=sorted(D['gold']); C=['raw','raw2','netconan','csl_rule','helmveil','hv_nosem','ts_json']; T={}
 for r in D['runs']:
     for s,cs in SETS.items():
         a=[0,0,0]
@@ -23,13 +24,14 @@ out={'f1':{},'diff':{},'priv':{}}
 for m in('haiku','sonnet'):
     for s in SETS:
         for c in C: x=f(c,m,s,idx); out['f1'][f'{m}|{s}|{c}']=[*x,*(ci(lambda b:f(c,m,s,b)[0]))]
-        for a,b0 in(('helmveil','csl_rule'),('helmveil','netconan'),('helmveil','raw'),('csl_rule','raw'),('raw2','raw'),('helmveil','hv_nosem')):
+        for a,b0 in(('helmveil','csl_rule'),('helmveil','netconan'),('helmveil','raw'),('csl_rule','raw'),('raw2','raw'),('helmveil','hv_nosem'),('helmveil','ts_json'),('csl_rule','ts_json'),('ts_json','raw')):
             out['diff'][f'{m}|{s}|{a}-{b0}']=[f(a,m,s,idx)[0]-f(b0,m,s,idx)[0],*ci(lambda b:f(a,m,s,b)[0]-f(b0,m,s,b)[0])]
 def leak(c,I,t=None):
     v=[y for i in I for k,x in P[c][i]['leak'].items() if t in(None,k) for y in x]; return sum(v)/max(1,len(v))
 for c in P:
     for t in(None,'credential','personal','internal','script'): out['priv'][f'{c}|{t or "all"}']=[leak(c,idx,t),*ci(lambda b:leak(c,b,t),False)]
 out['priv']['diff helmveil-csl_rule']=[leak('helmveil',idx)-leak('csl_rule',idx),*ci(lambda b:leak('helmveil',b)-leak('csl_rule',b),False)]
+out['priv']['diff helmveil-ts_json']=[leak('helmveil',idx)-leak('ts_json',idx),*ci(lambda b:leak('helmveil',b)-leak('ts_json',b),False)]
 ns=lambda c,I:(lambda v:sum(v)/max(1,len(v)))([y for i in I for k,x in P[c][i]['leak'].items() if k!='script' for y in x])
 for c in P: out['priv'][f'{c}|스크립트 제외']=[ns(c,idx),*ci(lambda b:ns(c,b),False)]
 json.dump(out,open(R/'summary.json','w'),ensure_ascii=False,indent=1)

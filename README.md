@@ -32,6 +32,7 @@ print(vault.restore(masked['values.yaml']))   # 대응표로 복원
 |---|---|
 | `src/proposed.py` | 제안 기법 HelmVeil |
 | `src/baselines.py` | 비교 기법: Netconan 0.15.0, 규칙 기반 기법(미팅 자료를 보고 재구현한 것으로 원래 도구의 코드가 아님) |
+| `src/extra.py` | 추가 비교 기법: Troubleshoot 0.135.2의 기본 규칙(공개 실행 파일 사용) |
 | `src/common.py` | 위치 기반 치환, YAML 순회, 가명 대응표 |
 | `src/sample.py` | 표본 선정(dev 30개, test 100개) |
 | `src/label.py` | LLM 두 개의 합의로 민감정보 정답 생성 |
@@ -43,7 +44,7 @@ print(vault.restore(masked['values.yaml']))   # 대응표로 복원
 
 ## 실험 재현
 
-데이터셋(`charts.tsv`가 있는 폴더)과 로그인된 `claude` CLI가 필요합니다. Helm 3.16.4와 Trivy 0.77.0 실행 파일은 `.tools/helm`, `.tools/trivy`에 둡니다. `label.py`와 `detect.py`는 LLM을 호출하므로 사용량이 발생합니다.
+데이터셋(`charts.tsv`가 있는 폴더)과 로그인된 `claude` CLI가 필요합니다. Helm 3.16.4와 Trivy 0.77.0, Troubleshoot 0.135.2(`support-bundle`) 실행 파일은 `.tools/helm`, `.tools/trivy`, `.tools/support-bundle`에 둡니다. `label.py`, `detect.py`, `extra.py detect`는 LLM을 호출하므로 사용량이 발생합니다.
 
 ```bash
 mkdir -p results data/trivy_test
@@ -52,6 +53,8 @@ ls data/test | xargs -I{} sh -c '.tools/trivy config -q --skip-check-update --mi
 .venv/bin/python src/label.py test
 .venv/bin/python src/privacy.py test
 .venv/bin/python src/detect.py test raw,raw2,netconan,csl_rule,helmveil,hv_nosem
+.venv/bin/python src/extra.py privacy test
+.venv/bin/python src/extra.py detect test
 .venv/bin/python src/analyze.py
 .venv/bin/python src/plot.py
 ```
