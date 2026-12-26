@@ -1,0 +1,4 @@
+netconan==0.15.0
+PyYAML==6.0.5
+numpy==2.5.5
+matplotlib==3.11.2
